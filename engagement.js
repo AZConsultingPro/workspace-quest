@@ -6,6 +6,7 @@ const age=14*86400000;
 function read(k,d,st=localStorage){try{return JSON.parse(st.getItem(k))??d}catch{return d}}
 function put(k,v,st=localStorage){try{st.setItem(k,JSON.stringify(v));return true}catch{toast('Sauvegarde impossible. Exportez votre bilan avant de quitter.');return false}}
 const cls=()=>CLASSES[state.profile.classe].label;
+const retryAfter=new Map();
 let s=read(TAB,null,sessionStorage),last=Date.now(),action=last,timer,busy=false,info='',idle=false;
 const valid=()=>s&&s.name===state.profile.name&&s.cl===cls();
 // Une séance démarrée en mode local ne bascule jamais automatiquement en ligne.
@@ -21,11 +22,11 @@ function paint(){
 }
 async function send(){
  if(busy||!WQURL||!navigator.onLine)return;
- const packet=pending().sort((a,b)=>a.start-b.start)[0];if(!packet)return;
- busy=true;let success=false;
- try{const {destination,...data}=packet;await wqSend(data);let q=read(OUT,{});if(q[packet.id]?.version===packet.version){delete q[packet.id];put(OUT,q)}if(packet.name===state.profile.name&&packet.cl===cls())info='Réception confirmée à '+new Date().toLocaleTimeString('fr-FR');success=true}
- catch{info='Envoi non confirmé. Nouvelle tentative automatique.'}
- finally{busy=false;paint();if(success&&pending().length)setTimeout(send,1700)}
+ const packet=pending().filter(p=>(retryAfter.get(p.id)||0)<=Date.now()).sort((a,b)=>a.start-b.start)[0];if(!packet)return;
+ busy=true;
+ try{const {destination,...data}=packet;await wqSend(data);let q=read(OUT,{});if(q[packet.id]?.version===packet.version){delete q[packet.id];put(OUT,q)}retryAfter.delete(packet.id);if(!q[packet.id]&&packet.name===state.profile.name&&packet.cl===cls())info='Réception confirmée à '+new Date().toLocaleTimeString('fr-FR')}
+ catch{retryAfter.set(packet.id,Date.now()+25000);if(packet.name===state.profile.name&&packet.cl===cls())info='Envoi non confirmé. Nouvelle tentative automatique.'}
+ finally{busy=false;paint();if(pending().length)setTimeout(send,1700)}
 }
 function tick(){
  let now=Date.now();if(valid()&&!document.hidden&&now-action<90000&&now-last<4500){s.sec+=Math.max(0,now-last)/1000}
@@ -61,7 +62,7 @@ function draw(){
  status.innerHTML='<div class="row between"><b id="wq3status" role="status"></b><div class="row">'+(valid()?'<button class="btn secondary" id="wqstop">Terminer ma séance</button>':'')+'<button class="btn outline" id="history">Bilan de mes séances (.csv)</button><button class="btn outline" id="copywq">Copier pour Sheets</button></div></div><div id="copyInfo" role="status" class="notice"></div>';
  if(valid()||current==='home')b.after(status);
  paint();
- if($('wqstop'))$('wqstop').onclick=()=>{stop();info='Séance terminée.';go('home')};
+ if($('wqstop'))$('wqstop').onclick=()=>{stop();info=WQURL?'Séance terminée · En attente de confirmation.':'Séance terminée.';go('home')};
  const outRows=()=>archived().map(p=>{const quiz=p.acquired??p.answers.filter((a,i)=>a&&a.length===Q[i].a.length&&a.every(k=>Q[i].a.includes(k))).length;return [p.id+'_'+cleanKey(p.name),p.cl,p.name,wqDate(p.start),'Séance',p.sec,p.seen.length,p.done.length,quiz,quiz+p.done.length*3,'','','','',p.seen.map(i=>MODS[i].title).join(' / '),'Étapes cochées · '+p.checks.flat().length+' · Fin '+wqDate(p.start+p.elapsed)+' · Dernières réponses (indices depuis 0) · '+p.answers.map((a,i)=>a?(i+1)+' : '+a.join('+'):'').filter(Boolean).join(' | ')]});
  if($('copywq'))$('copywq').onclick=()=>{
  if(valid())record('activité');

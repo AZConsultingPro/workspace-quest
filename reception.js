@@ -1,4 +1,4 @@
-const WQURL='';
+const WQURL='https://script.google.com/macros/s/AKfycbxoZZJ-aOkuglUVflhD8iVwVnceurB4m11Hqpssk4MpedGlXZ0MoEHygYHGLTudQrW2aA/exec';
 const WQclasses=['2EPC · CAP','1MCVA · Bac Pro','2nde Pro','BTS 1 MOS'];
 const wqId=()=>crypto.randomUUID();
 const cleanKey=t=>t.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ +/g,' ');

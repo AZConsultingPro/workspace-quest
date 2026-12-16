@@ -22,3 +22,11 @@ Le mode de collecte est indiqué à l’écran. Sans réception automatique, uti
 Les profils, bilans et listes de présence sont locaux. Sur un PC partagé, exporter puis réinitialiser son profil. Ne jamais publier un bilan, une liste ou un code enseignant sur GitHub.
 
 Pour traiter toute une classe, demandez « Bilan de mes séances (.csv) » à chaque élève. Ouvrez « Enseignant · regrouper les bilans CSV » sous la préparation du jeu. Sélectionnez les fichiers en une fois. Copiez le lot puis collez-le dans la première ligne vide de la colonne A de « Dépôts V3 ». Cette opération se fait sur le poste du professeur, sans projection. Le bouton « Exporter mon bilan » du parcours initial reste disponible pour la consultation individuelle et utilise un format différent.
+
+## Suivi automatique
+
+L’élève indique son prénom et sa classe puis clique sur « Démarrer ma séance ». Il peut explorer les missions sans démarrer. Les activités et la progression enregistrée dans ce profil sont transmises pendant la séance. Avant de quitter, cliquer sur « Terminer ma séance » et attendre « Réception confirmée ». Si des envois restent en attente, conserver un export et éviter de réinitialiser avant la synchronisation.
+
+Pour les îlots, arrêter la projection avant de consulter la cellule B2 de « Réglages V3 » dans le classeur privé. Sur l’écran des résultats, vérifier la liste et les points, saisir le code enseignant puis cliquer sur « Envoyer les scores au suivi privé ». Le code est distinct des identifiants Google. En cas de divulgation, le remplacer dans B2 par une nouvelle valeur aléatoire alphanumérique de 12 à 60 caractères. Le mode démonstration reste local.
+
+Consulter « Pilotage V3 » pour la synthèse automatique, « Séances V3 » pour le détail individuel et « Parties V3 » pour les résultats collectifs. Les onglets « Dépôts V3 » et « Bilan V3 » restent réservés aux transferts manuels et ne sont pas additionnés au pilotage automatique. Le prénom et la classe sont déclaratifs. Vérifier les productions et les validations avant toute évaluation.
