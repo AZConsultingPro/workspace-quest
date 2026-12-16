@@ -8,9 +8,12 @@ function put(k,v,st=localStorage){try{st.setItem(k,JSON.stringify(v));return tru
 const cls=()=>CLASSES[state.profile.classe].label;
 let s=read(TAB,null,sessionStorage),last=Date.now(),action=last,timer,busy=false,info='',idle=false;
 const valid=()=>s&&s.name===state.profile.name&&s.cl===cls();
-if(!valid()||Date.now()-s.start>8*3600000)s=null;
+// Une séance démarrée en mode local ne bascule jamais automatiquement en ligne.
+if(!valid()||Date.now()-s.start>8*3600000||s.destination!==(WQURL||'')){
+ s=null;sessionStorage.removeItem(TAB)
+}
 const archived=()=>Object.values(read(LOG,{})).filter(p=>p.name===state.profile.name&&p.cl===cls()&&p.type==='solo');
-const pending=()=>Object.values(read(OUT,{})).filter(p=>Date.now()-p.start<age);
+const pending=()=>Object.values(read(OUT,{})).filter(p=>p.destination===WQURL&&Date.now()-p.start<age);
 function paint(){
  const zone=$('wq3status');if(!zone)return;
  const count=pending().filter(p=>p.name===state.profile.name&&p.cl===cls()).length;
@@ -20,7 +23,7 @@ async function send(){
  if(busy||!WQURL||!navigator.onLine)return;
  const packet=pending().sort((a,b)=>a.start-b.start)[0];if(!packet)return;
  busy=true;let success=false;
- try{await wqSend(packet);let q=read(OUT,{});if(q[packet.id]?.version===packet.version){delete q[packet.id];put(OUT,q)}if(packet.name===state.profile.name&&packet.cl===cls())info='Réception confirmée à '+new Date().toLocaleTimeString('fr-FR');success=true}
+ try{const {destination,...data}=packet;await wqSend(data);let q=read(OUT,{});if(q[packet.id]?.version===packet.version){delete q[packet.id];put(OUT,q)}if(packet.name===state.profile.name&&packet.cl===cls())info='Réception confirmée à '+new Date().toLocaleTimeString('fr-FR');success=true}
  catch{info='Envoi non confirmé. Nouvelle tentative automatique.'}
  finally{busy=false;paint();if(success&&pending().length)setTimeout(send,1700)}
 }
@@ -40,7 +43,7 @@ function record(event,fast=false){
 }
 function stop(){if(s){record('fin',true);s=null;sessionStorage.removeItem(TAB)}}
 function start(){if(!validName(state.profile.name)){toast('Enregistrez votre prénom et votre classe.');return}
- last=action=Date.now();s={type:'solo',id:wqId(),cl:cls(),name:state.profile.name,sec:0,version:0,seen:[],start:last};info='';record('profil',true);render()}
+ last=action=Date.now();s={type:'solo',destination:WQURL,id:wqId(),cl:cls(),name:state.profile.name,sec:0,version:0,seen:[],start:last};info='';record('profil',true);render()}
 const actionEvent=()=>{action=Date.now()};
 ['pointerdown','keydown','scroll','touchstart'].forEach(k=>document.addEventListener(k,actionEvent,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{last=Date.now();if(document.hidden)record('pause',true);else action=last});
@@ -71,7 +74,7 @@ function draw(){
  };
  if(current!=='home')return;
  const hint=document.createElement('p');hint.className='notice';
- hint.textContent=(WQURL?'En démarrant, vous transmettez à votre enseignant votre prénom, votre classe, les horaires, le temps actif estimé, les modules, les étapes et vos réponses aux quiz.':'Le suivi des séances est local pour le moment. Exportez votre bilan pour le remettre à votre enseignant.')+' Le temps s’arrête hors de cette page ou après 90 secondes sans action. Les manipulations dans Google se vérifient avec vos productions. Vous pouvez explorer librement sans démarrer de séance.';
+ hint.textContent=(WQURL?'En démarrant, vous transmettez à votre enseignant votre prénom, votre classe, les horaires, le temps actif estimé, les modules, les étapes et vos réponses aux quiz, y compris les acquis déjà enregistrés dans ce profil.':'Le suivi des séances est local pour le moment. Exportez votre bilan pour le remettre à votre enseignant.')+' Le temps s’arrête hors de cette page ou après 90 secondes sans action. Les manipulations dans Google se vérifient avec vos productions. Vous pouvez explorer librement sans démarrer de séance.';
  $('saveprofile').parentElement.before(hint);
  $('saveprofile').textContent=valid()?'Enregistrer mes informations':'Démarrer ma séance';
  $('saveprofile').onclick=()=>{
