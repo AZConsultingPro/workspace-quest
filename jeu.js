@@ -25,7 +25,7 @@ function setup(){
  <section class="box"><div class="eyebrow">Présences</div><h2>Composer les îlots</h2><label>Prénoms de la classe<textarea id="names" rows="3" placeholder="Un prénom par ligne, ou séparés par des virgules"></textarea></label>
  <div class="fine">Prénoms uniquement. Pour deux homonymes, ajoutez une initiale distincte. Un repère facultatif comme « Lou | A » ou « Sam | B » équilibre les groupes.</div>
  <div class="row line">${btn('list','Actualiser la liste')}${btn('all','Tous')}${btn('none','Aucun')}<b id="total"></b></div><div class="row" id="presence"></div>
- <div class="cols line"><label>Répartition<select id="assign"><option value="auto">Roulette</option><option value="manual">Manuelle</option></select></label><label>Îlots<input id="count" type="number" value="2" min="2" max="12"></label></div>
+ <div class="cols line"><label>Répartition<select id="assign"><option value="auto">Roulette</option><option value="manual">Manuelle ou derniers îlots</option></select></label><label>Îlots<input id="count" type="number" value="2" min="2" max="12"></label></div>
  <div id="feedback" role="alert"></div>${btn('generate','Préparer les équipes →','primary')}</section></div>`);
  const update=()=>$('target').hidden=$('scope').value==='all';
  if(location.search.includes('m=')&&topics[theme]){$('scope').value='one';$('topic').value=theme}
@@ -53,7 +53,8 @@ function setup(){
  const teams=Array.from({length:count},()=>({names:[],bits:[]}));let round=0;
  for(let p of manual?people:mix(people).sort((a,b)=>a.tag.localeCompare(b.tag)))teams[round++%count].names.push(p.name);
  g={id:wqId(),start:Date.now(),cls,mode,m,n,duration,manual,demo,teams,deck:deckFor(mode,m,n),step:'teams',r:0,turn:-1,theme:mode==='all'?'Général':(mode==='one'?'Ciblé · ':'Cumulatif · 1 à ')+(m+1)+' '+topics[m]};
- if(manual)g.turn=0;
+ if(manual){g.turn=0;let previous=JSON.parse(sessionStorage.getItem('wq3.groups.'+cls)||'null');
+ if(previous?.length===count&&previous.flat().slice().sort().join('|')===people.map(p=>p.name).sort().join('|'))previous.forEach((names,i)=>g.teams[i].names=names)}
  saveGame();teamsPage();if(!manual)spin()
  }
  on('generate',()=>build(false));on('demo',()=>build(true))
@@ -65,7 +66,7 @@ function teamsPage(){
  <section class="box line"><p>Modifiez les îlots avec les menus à côté des prénoms. Chaque îlot doit avoir au moins un membre.</p><div class="row">${btn('start','Lancer la première question','primary')}${btn('back','Modifier les réglages')}</div></section>`);
  $('start').disabled=g.turn<0||g.teams.some(t=>!t.names.length);
  for(let el of stage.querySelectorAll('[data-p]'))el.onchange=()=>{let [i,j]=el.dataset.p.split(',');g.teams[el.value].names.push(...g.teams[i].names.splice(j,1));saveGame();teamsPage()};
- on('spin',spin);on('back',setup);on('start',()=>{g.start=Date.now();ask()})
+ on('spin',spin);on('back',()=>{sessionStorage.removeItem(memory);setup()});on('start',()=>{if(!g.demo)sessionStorage.setItem('wq3.groups.'+g.cls,JSON.stringify(g.teams.map(t=>t.names)));g.start=Date.now();ask()})
 }
 function spin(){
  const el=$('dial');el.classList.remove('spin');void el.offsetWidth;el.classList.add('spin');$('start').disabled=$('spin').disabled=true;
@@ -98,12 +99,13 @@ function finish(){
  screen(topLine()+`<section class="dark"><div class="eyebrow">03 / Résultats</div><h1>Bravo à ${ranked.filter(t=>rank(t)===1).map(t=>teamName(t.i)).join(' et ')} !</h1><p>Chaque membre présent conserve le score de son îlot, ramené sur 20.</p></section><div class="podium">${[ranked[1],ranked[0],ranked[2]].filter(Boolean).map(t=>'<div class="'+(rank(t)===1?'first':'')+'">N° '+rank(t)+' · '+teamName(t.i)+'<strong>'+score(t)+' / '+g.n+'</strong>'+mark(t)+' /20</div>').join('')}</div>
  <section class="box"><h2>Classement complet</h2>${ranked.map(t=>'<p class="bar"><b>'+rank(t)+' · '+teamName(t.i)+'</b><span>'+t.names.map(esc).join(', ')+'</span><strong>'+mark(t)+' /20</strong></p>').join('')}
  <details><summary>Revoir les corrections et les points attribués</summary>${g.deck.map((q,i)=>'<div class="notice"><b>'+(i+1)+'. '+esc(q.question)+'</b><br>'+esc(q.why)+'<br>Point obtenu par '+(g.teams.map((t,k)=>t.bits[i]?teamName(k):'').filter(Boolean).join(', ')||'aucun îlot')+'</div>').join('')}</details></section>
- <section class="box"><h2>Suivi enseignant</h2>${g.demo?'Démonstration sans transmission.':g.sent?'<p>✓ Réception confirmée dans le suivi privé.</p>':WQURL?'<label>Code enseignant · Réglages V3, cellule B2<input type="password" maxlength="60" autocomplete="off" id="pin"></label>'+btn('push','Envoyer les scores au suivi privé','primary'):'<p>Envoi non activé. Exportez le bilan pour conserver la partie.</p>'}
- <p id="feedback" role="status"></p><div class="row line">${btn('csv','Exporter le bilan CSV')}${btn('new','Nouvelle partie')}</div></section>`);
+ <section class="box"><h2>Suivi enseignant</h2>${g.demo?'Démonstration sans transmission.':g.sent?'<p>✓ Réception confirmée dans le suivi privé.</p>':WQURL?'<label>Code enseignant · Réglages V3, cellule B2<input type="password" maxlength="60" autocomplete="off" id="pin"></label>'+btn('push','Envoyer les scores au suivi privé','primary'):'<p>Envoi automatique non activé. Copiez le résultat dans « Dépôts V3 » du classeur privé ou conservez le CSV.</p>'}
+ <p id="feedback" role="status"></p><div class="row line">${g.demo?'':btn('copier','Copier pour Sheets','primary')}${btn('csv','Exporter le bilan CSV')}${btn('new','Nouvelle partie')}</div></section>`);
  on('push',async()=>{if(sending||!$('pin').value.trim()){$('feedback').textContent='Renseignez le code enseignant.';return}
  let code=$('pin').value.trim();$('pin').value='';sending=true;$('new').disabled=$('push').disabled=true;$('feedback').textContent='Envoi en cours…';
  try{await wqSend({type:'game',id:g.id,cl:WQclasses[g.cls],start:g.start,n:g.n,theme:g.theme,teams:g.teams,code});g.sent=true;saveGame();finish()}catch(e){$('feedback').textContent=e.message+' Vous pouvez réessayer sans doublon ou exporter le bilan.';$('new').disabled=$('push').disabled=false}finally{sending=false}});
+ on('copier',()=>wqCopy(g.teams.flatMap((t,i)=>t.names.map(name=>[g.id+'_'+cleanKey(name),WQclasses[g.cls],name,wqDate(g.start),'Jeu','','','','','',score(t),g.n,String(20*score(t)/g.n).replace('.',','),teamName(i),g.theme,'Points par question · '+t.bits.join(' ')])),$('feedback')));
  on('csv',()=>wqCSV([['Séance','Date','Classe','Thème','Prénom','Équipe','Score','Sur','Note /20','Détail'],...ranked.flatMap(t=>t.names.map(name=>[g.id,new Date(g.start).toLocaleString('fr-FR'),WQclasses[g.cls],g.theme,name,teamName(t.i),score(t),g.n,mark(t),t.bits.join(' ')]))],'Lexique-Game-'+g.id.slice(0,8)));
- on('new',()=>{if(!g.demo&&!g.sent&&!confirm('Le score n’a pas été confirmé par le suivi. Avez-vous conservé un export ?'))return;sessionStorage.removeItem(memory);setup()})
+ on('new',()=>{if(!g.demo&&!g.sent&&!confirm('Avez-vous copié ou exporté le bilan avant de quitter cette partie ?'))return;sessionStorage.removeItem(memory);setup()})
 }
 if(g?.step==='end')finish();else if(g?.step==='teams'){teamsPage();if(g.turn<0)spin()}else if(g)question();else setup();

@@ -16,3 +16,13 @@ function wqCSV(rows,name){
  let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"').join(';')).join('\r\n');
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
+function wqDate(t){
+ let d=new Date(t),z=n=>String(n).padStart(2,'0');
+ return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())
+}
+async function wqCopy(rows,el){
+ if(!rows.length){el.textContent='Aucune séance à copier pour ce profil.';return}
+ const text=rows.map(r=>r.map(v=>String(v??'').replace(/[\r\n\t]/g,' ').replace(/^(?=\s*[+@=-])/,"'")).join('\t')).join('\n');
+ try{await navigator.clipboard.writeText(text);el.textContent=rows.length+' ligne(s) copiée(s). Enseignant · collez en colonne A à la première ligne vide de « Dépôts V3 ». Le bilan se met à jour automatiquement.'}
+ catch{el.textContent='Copiez les lignes sélectionnées avec Ctrl+C.';let box=document.createElement('textarea');box.value=text;el.append(box);box.select()}
+}
