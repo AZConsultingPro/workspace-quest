@@ -55,17 +55,19 @@ function draw(){
  b.innerHTML='<div class="row between"><div><small>MODE CLASSE · TNI</small><h2>Lexique Game</h2></div><a class="btn" href="'+href+'">Jouer en équipe →</a></div>'+(current==='home'?'<p>10, 20 ou 30 questions · Roulette des présents · Scores en direct</p><details><summary>Objectifs et règles de la séance</summary><p>Choisissez le bon outil pour un besoin scolaire ou professionnel, réalisez les manipulations dans Google et justifiez vos choix. Les missions sont libres. Les validations individuelles passent par les quatre Forms.</p><p>Pour le jeu, tous les îlots répondent sur ardoise et un îlot explique son choix. Un point par réponse exacte. Le score de l’équipe est ramené sur 20 pour chaque présent. Les absents ne sont pas notés. Les résultats du jeu restent distincts du travail individuel.</p></details>':'');
  if(current==='home')$('main').prepend(b);else $('main').append(b);
  const status=document.createElement('section');status.className='panel wq-status';
- status.innerHTML='<div class="row between"><b id="wq3status" role="status"></b><div class="row">'+(valid()?'<button class="btn secondary" id="wqstop">Terminer ma séance</button>':'')+'<button class="btn outline" id="history">Bilan de mes séances</button><button class="btn outline" id="copywq">Copier pour Sheets</button></div></div><div id="copyInfo" role="status" class="notice"></div>';
+ status.innerHTML='<div class="row between"><b id="wq3status" role="status"></b><div class="row">'+(valid()?'<button class="btn secondary" id="wqstop">Terminer ma séance</button>':'')+'<button class="btn outline" id="history">Bilan de mes séances (.csv)</button><button class="btn outline" id="copywq">Copier pour Sheets</button></div></div><div id="copyInfo" role="status" class="notice"></div>';
  if(valid()||current==='home')b.after(status);
  paint();
  if($('wqstop'))$('wqstop').onclick=()=>{stop();info='Séance terminée.';go('home')};
+ const outRows=()=>archived().map(p=>{const quiz=p.acquired??p.answers.filter((a,i)=>a&&a.length===Q[i].a.length&&a.every(k=>Q[i].a.includes(k))).length;return [p.id+'_'+cleanKey(p.name),p.cl,p.name,wqDate(p.start),'Séance',p.sec,p.seen.length,p.done.length,quiz,quiz+p.done.length*3,'','','','',p.seen.map(i=>MODS[i].title).join(' / '),'Étapes cochées · '+p.checks.flat().length+' · Fin '+wqDate(p.start+p.elapsed)+' · Dernières réponses (indices depuis 0) · '+p.answers.map((a,i)=>a?(i+1)+' : '+a.join('+'):'').filter(Boolean).join(' | ')]});
  if($('copywq'))$('copywq').onclick=()=>{
  if(valid())record('activité');
- wqCopy(archived().map(p=>{const quiz=p.acquired??p.answers.filter((a,i)=>a&&a.length===Q[i].a.length&&a.every(k=>Q[i].a.includes(k))).length;return [p.id+'_'+cleanKey(p.name),p.cl,p.name,wqDate(p.start),'Séance',p.sec,p.seen.length,p.done.length,quiz,quiz+p.done.length*3,'','','','',p.seen.map(i=>MODS[i].title).join(' / '),'Étapes cochées · '+p.checks.flat().length+' · Dernières réponses (indices depuis 0) · '+p.answers.map((a,i)=>a?(i+1)+' : '+a.join('+'):'').filter(Boolean).join(' | ')]}),$('copyInfo'))
+ wqCopy(outRows(),$('copyInfo'))
  };
  if($('history'))$('history').onclick=()=>{
  if(valid())record('activité');const rows=archived();if(!rows.length){toast('Aucune séance enregistrée pour ce profil.');return}
- wqCSV([['Séance','Début','Dernière activité déclarée','Classe','Prénom','Secondes actives estimées','Modules consultés','Étapes cumulées','Manipulations cumulées','Réponses actuelles justes','Dernières réponses (indices 0 à 3)'],...rows.map(p=>[p.id,new Date(p.start).toLocaleString('fr-FR'),new Date(p.start+p.elapsed).toLocaleString('fr-FR'),p.cl,p.name,p.sec,p.seen.map(i=>MODS[i].title).join(' / '),p.checks.flat().length,p.done.length,p.answers.filter((a,i)=>a&&a.length===Q[i].a.length&&a.every(k=>Q[i].a.includes(k))).length,p.answers.map((a,i)=>a?(i+1)+' : '+a.join('+'):'').filter(Boolean).join(' | ')])],'Workspace-Quest-seances')
+ wqCSV([sheetHeaders,...outRows()],'Workspace-Quest-'+state.profile.classe+'-'+state.profile.name);
+ $('copyInfo').textContent='Remettez ce fichier CSV à votre enseignant par le canal privé indiqué en classe.';
  };
  if(current!=='home')return;
  const hint=document.createElement('p');hint.className='notice';

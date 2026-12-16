@@ -26,7 +26,17 @@ function setup(){
  <div class="fine">Prénoms uniquement. Pour deux homonymes, ajoutez une initiale distincte. Un repère facultatif comme « Lou | A » ou « Sam | B » équilibre les groupes.</div>
  <div class="row line">${btn('list','Actualiser la liste')}${btn('all','Tous')}${btn('none','Aucun')}<b id="total"></b></div><div class="row" id="presence"></div>
  <div class="cols line"><label>Répartition<select id="assign"><option value="auto">Roulette</option><option value="manual">Manuelle ou derniers îlots</option></select></label><label>Îlots<input id="count" type="number" value="2" min="2" max="12"></label></div>
- <div id="feedback" role="alert"></div>${btn('generate','Préparer les équipes →','primary')}</section></div>`);
+ <div id="feedback" role="alert"></div>${btn('generate','Préparer les équipes →','primary')}</section></div>
+ <details class="box"><summary>Enseignant · regrouper les bilans CSV</summary><p>Sur votre ordinateur, sélectionnez les fichiers « Workspace-Quest-classe-prénom » ou « Lexique-Game » reçus. Ils sont traités dans cet onglet. Fermez-le après le transfert. Évitez de projeter cette étape.</p>
+ <input id="imports" type="file" accept=".csv" multiple><button id="collect" class="primary" disabled>Copier les lignes pour Sheets</button><div class="notice" role="status" id="importinfo">Aucun fichier sélectionné.</div></details>`);
+ let result=[];
+ $('imports').onchange=async e=>{
+ const files=[...e.target.files];result=[];$('collect').disabled=true;
+ try{for(let file of files){result.push(...parseSheetData(await file.text()))}
+ $('importinfo').textContent=files.length+' fichier(s) · '+result.length+' ligne(s). En cas de doublon, le dernier dépôt est conservé.';$('collect').disabled=!result.length}
+ catch(err){result=[];$('importinfo').textContent='Vérifiez les fichiers. '+err.message+'. Seuls les bilans de séances ou de parties au format V3 sont acceptés.'}
+ };
+ on('collect',()=>wqCopy(result,$('importinfo')));
  const update=()=>$('target').hidden=$('scope').value==='all';
  if(location.search.includes('m=')&&topics[theme]){$('scope').value='one';$('topic').value=theme}
  if(g&&!g.demo){$('scope').value=g.mode;$('topic').value=g.m;$('n').value=g.n;$('duration').value=g.duration;$('count').value=g.teams.length;$('assign').value=g.manual?'manual':'auto'}
@@ -104,8 +114,9 @@ function finish(){
  on('push',async()=>{if(sending||!$('pin').value.trim()){$('feedback').textContent='Renseignez le code enseignant.';return}
  let code=$('pin').value.trim();$('pin').value='';sending=true;$('new').disabled=$('push').disabled=true;$('feedback').textContent='Envoi en cours…';
  try{await wqSend({type:'game',id:g.id,cl:WQclasses[g.cls],start:g.start,n:g.n,theme:g.theme,teams:g.teams,code});g.sent=true;saveGame();finish()}catch(e){$('feedback').textContent=e.message+' Vous pouvez réessayer sans doublon ou exporter le bilan.';$('new').disabled=$('push').disabled=false}finally{sending=false}});
- on('copier',()=>wqCopy(g.teams.flatMap((t,i)=>t.names.map(name=>[g.id+'_'+cleanKey(name),WQclasses[g.cls],name,wqDate(g.start),'Jeu','','','','','',score(t),g.n,String(20*score(t)/g.n).replace('.',','),teamName(i),g.theme,'Points par question · '+t.bits.join(' ')])),$('feedback')));
- on('csv',()=>wqCSV([['Séance','Date','Classe','Thème','Prénom','Équipe','Score','Sur','Note /20','Détail'],...ranked.flatMap(t=>t.names.map(name=>[g.id,new Date(g.start).toLocaleString('fr-FR'),WQclasses[g.cls],g.theme,name,teamName(t.i),score(t),g.n,mark(t),t.bits.join(' ')]))],'Lexique-Game-'+g.id.slice(0,8)));
+ const outRows=()=>g.teams.flatMap((t,i)=>t.names.map(name=>[g.id+'_'+cleanKey(name),WQclasses[g.cls],name,wqDate(g.start),'Jeu','','','','','',score(t),g.n,String(20*score(t)/g.n).replace('.',','),teamName(i),g.theme,'Points par question · '+t.bits.join(' ')]));
+ on('copier',()=>wqCopy(outRows(),$('feedback')));
+ on('csv',()=>wqCSV(g.demo?[['Démonstration','Îlot','Score','Sur'],...ranked.map(t=>['Fictif',teamName(t.i),score(t),g.n])]:[sheetHeaders,...outRows()],'Lexique-Game-'+g.id.slice(0,8)));
  on('new',()=>{if(!g.demo&&!g.sent&&!confirm('Avez-vous copié ou exporté le bilan avant de quitter cette partie ?'))return;sessionStorage.removeItem(memory);setup()})
 }
 if(g?.step==='end')finish();else if(g?.step==='teams'){teamsPage();if(g.turn<0)spin()}else if(g)question();else setup();
